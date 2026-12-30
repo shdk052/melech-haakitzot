@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated player profile storing display info and cumulative stand-up roast stats.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "User's Google display name or chosen nickname."
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024,
+          "description": "Optional Google profile photo URL."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Highest session score achieved by the user."
+        },
+        "totalRoundsPlayed": {
+          "type": "integer",
+          "description": "Cumulative number of roast rounds played."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "photoUrl",
+        "highScore",
+        "totalRoundsPlayed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FavoriteRoast": {
+      "title": "Favorite Roast",
+      "description": "A roast saved by the user to their personal Hall of Fame.",
+      "type": "object",
+      "properties": {
+        "roastText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "The AI comedian roast text in Hebrew."
+        },
+        "playerPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The player's prompt that triggered the roast."
+        },
+        "burnScore": {
+          "type": "integer",
+          "description": "Crowd burn temperature score from 1 to 100."
+        },
+        "playerPoints": {
+          "type": "integer",
+          "description": "Points awarded to the player from 5 to 25."
+        },
+        "intensity": {
+          "type": "string",
+          "enum": ["MILD", "MEDIUM", "SPICY"],
+          "description": "Roast intensity level selected for the round."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the roast was saved."
+        }
+      },
+      "required": [
+        "roastText",
+        "playerPrompt",
+        "burnScore",
+        "playerPoints",
+        "intensity",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and leaderboard stats scoped strictly to the owning authenticated user."
+    },
+    "/users/{userId}/favorite_roasts/{roastId}": {
+      "schema": { "$ref": "#/entities/FavoriteRoast" },
+      "description": "Subcollection of favorite roasts saved to the user's personal Hall of Fame."
+    }
+  }
+}

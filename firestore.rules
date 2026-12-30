@@ -1,0 +1,159 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() <= 1024
+        && (url.size() == 0 || url.matches('^https://.*'));
+    }
+
+    function isValidUserProfile(data, pathUserId) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'photoUrl',
+          'highScore',
+          'totalRoundsPlayed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'photoUrl',
+          'highScore',
+          'totalRoundsPlayed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId == request.auth.uid
+        && data.userId == pathUserId
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && isValidPhotoUrl(data.photoUrl)
+        && data.highScore is int
+        && data.highScore >= 0
+        && data.highScore <= 1000000
+        && data.totalRoundsPlayed is int
+        && data.totalRoundsPlayed >= 0
+        && data.totalRoundsPlayed <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavoriteRoast(data) {
+      return data.keys().hasAll([
+          'roastText',
+          'playerPrompt',
+          'burnScore',
+          'playerPoints',
+          'intensity',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'roastText',
+          'playerPrompt',
+          'burnScore',
+          'playerPoints',
+          'intensity',
+          'createdAt'
+        ])
+        && data.roastText is string
+        && data.roastText.size() >= 1
+        && data.roastText.size() <= 2000
+        && data.playerPrompt is string
+        && data.playerPrompt.size() >= 1
+        && data.playerPrompt.size() <= 1000
+        && data.burnScore is int
+        && data.burnScore >= 1
+        && data.burnScore <= 100
+        && data.playerPoints is int
+        && data.playerPoints >= 5
+        && data.playerPoints <= 25
+        && data.intensity is string
+        && data.intensity in ['MILD', 'MEDIUM', 'SPICY']
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (
+          // Action: sync profile metadata (Google display name / photo)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt'])
+            && incoming().userId == existing().userId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+          ) ||
+          // Action: record completed roast round stats
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['highScore', 'totalRoundsPlayed', 'displayName', 'photoUrl', 'updatedAt'])
+            && incoming().userId == existing().userId
+            && incoming().createdAt == existing().createdAt
+            && incoming().highScore >= existing().highScore
+            && incoming().totalRoundsPlayed >= existing().totalRoundsPlayed
+            && incoming().updatedAt == request.time
+          )
+        );
+      allow delete: if false;
+
+      match /favorite_roasts/{roastId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(roastId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(roastId)
+          && isValidFavoriteRoast(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(roastId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

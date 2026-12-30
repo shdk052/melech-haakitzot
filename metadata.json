@@ -1,0 +1,6 @@
+{
+  "name": "מלך העקיצות",
+  "description": "מועדון סטנדאפ אפל בעברית מלאה (RTL) שבו AI חד ועוקצני מגיב בזמן אמת עם מד חום קהל, ניקוד והיכל עקיצות אישי.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
